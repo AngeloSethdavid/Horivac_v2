@@ -6,17 +6,34 @@ app = Flask(__name__)
 
 def get_db_connection():
     try:
-        return mysql.connector.connect(
-            host=os.getenv('DB_HOST'),
-            user=os.getenv('DB_USER'),
-            password=os.getenv('DB_PASSWORD'),
-            database=os.getenv('DB_NAME', 'horivac_internal_db'),
+        # 1. Connect to the server without specifying a database first
+        conn = mysql.connector.connect(
+            host=os.getenv('gateway01.eu-central-1.prod.aws.tidbcloud.com'),
+            user=os.getenv('24cvS1mDaGRVsG1.root'),
+            password=os.getenv('BMQlj2bbsbMmSDZJ'),
             port=4000,
             use_pure=True,
             ssl_verify_cert=False
         )
+        
+        cursor = conn.cursor()
+        # 2. Force the creation/use of the database
+        cursor.execute("CREATE DATABASE IF NOT EXISTS horivac_internal_db")
+        cursor.execute("USE horivac_internal_db")
+        
+        # 3. Ensure the table exists (This prevents the 'Table doesn't exist' error later)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS inventory (
+                item_id INT AUTO_INCREMENT PRIMARY KEY,
+                item_name VARCHAR(150) NOT NULL,
+                serial_number VARCHAR(100) UNIQUE,
+                quantity INT DEFAULT 1,
+                date_added TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        return conn
     except Exception as e:
-        print(f"DATABASE ERROR: {e}")
+        print(f"CRITICAL CONNECTION ERROR: {e}")
         return None
 
 @app.route('/')
